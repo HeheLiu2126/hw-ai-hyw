@@ -1,45 +1,66 @@
 # hw-ai-hyw
 
-基于 AI 与 **Blender 5.2** 的 **江西省赣州市厚德外国语学校（兴国路校区，兴国路 8 号）** 1:1 写实校园三维建模协作仓库。
+基于 **OpenStreetMap + ESRI World Imagery 卫星图 + 官网实拍/教室照片 + 官方抖音实景** 的 **江西省赣州市厚德外国语学校（兴国路校区，兴国路 8 号）** 1:1 建筑级三维重构仓库（**Blender 5.2**）。
 
-> 校区说明：本项目目标为**本部（兴国路校区）**（紧邻赣州市体育中心、兴国路公交枢纽）。已结合 **学校官方抖音账号（`gzhdwgy`）10 条兴国路校区实景视频**、官网高清实拍图与 OpenStreetMap `Way 973982278` 矢量数据进行交叉核验，严格剔除了香江路校区 / 经开区校区素材。
+> **校区甄别说明**：本项目目标为**本部（兴国路校区）**（紧邻赣州市体育中心、兴国路高架南侧）。全量结合 `houdeschool.cn` 官网外景/教室实拍、学校官方抖音账号（`gzhdwgy`）10 条实景视频、ESRI z18 卫星图与 OpenStreetMap `Way 973982278` 交叉核验，严格排除香江路校区 / 经开区校区素材。
 
-## 校园分区与建模进度
+## 一、本次建筑级重构与纠错清单（对比上游初版模型）
 
-| 分区 | 对应集合 | 主要脚本 | 状态 |
-| :--- | :--- | :--- | :--- |
-| 场地、道路与 OSM 校界 | `01_Site_Terrain_Roads_XingguoRd` | `build_houde_real_1to1.py` | ✅ 基础完成 |
-| 兴国路 8 号南门精细立面、门卫室、蓝色闸机、周界围墙与城市背景 | `01B_PhotoMatched_XingguoFrontage_Perimeter_Context` | `upgrade_perimeter_xingguo_frontage_and_context.py` | ✅ 已精修（含赣州市体育中心 48 段平滑波浪银灰顶棚） |
-| 400m 标准跑道、足球场、绕场通高围网与体育节横幅、东网球场与高杆灯 | `02_Sports_Track_Soccer_Courts` / `02B_PhotoMatched_Stadium_Rostrum_And_Courts` | `upgrade_stadium_track_rostrum_and_east_courts.py` | ✅ 已按抖音实景修正（移除虚构 5 层看台，补齐围网与蓝柱篮球架） |
-| 南门、孔子像广场与求索楼（5F）南立面 | `03_PhotoMatched_SouthGate_Confucius_Qiusuo` / `03B_PhotoMatched_Confucius_Qiusuo_Details` | `upgrade_real_1to1_from_photos.py` / `upgrade_confucius_qiusuo_shangde_from_photos.py` | ✅ 已完成 |
-| 求索楼北/西/东立面与中央 **`求/索/楼`** 竖牌 | `03C_PhotoMatched_Qiusuo_NorthWest_And_Courtyard` | `upgrade_west_central_academic_wings_and_cloister.py` | ✅ 已精修 |
-| 西区与中轴教学楼群、110m 长廊、体育馆、连廊与尚德楼 | `04_West_Central_Academic_Buildings` / `04B_...` / `04C_...` | `widen_west_courtyards_and_passages.py` / `upgrade_west_central_academic_wings_and_cloister.py` | ✅ 已精修（含翼楼横幅标语、`行知/至善` 红字、乒乓球台与红叶石楠，清理 28 处穿模树与 16 个浮空窗） |
-| 东一 / 东二 / 东三号楼、中庭与空中连廊 | `05A_...` – `05E_...` | `adjust_east_courtyard_and_gate.py` / `upgrade_east3_interior_and_campus_details.py` / `add_east23_corridor_and_view_match.py` / `upgrade_west_central_academic_wings_and_cloister.py` | ✅ 已精修（修复东一着色黑块、补齐文化墙与彩玻立柱） |
+从真实建筑设计师与现实测绘角度，彻底替换了上游初版 `.blend` 中不符合现实与建筑规范的拼贴体块：
 
-## 仓库内容说明
+1. **严格回归 OSM 13 顶点真实校界（0 越界）**：修复了上游东一/东二/东三号楼向外越界最多约 8m、以及西侧教学楼压占消防车道的问题。
+2. **修正南侧市政与总图布局**：
+   - 兴国路 **6 车道高架桥位于校址正南侧东西向**（非东侧），下方留出地面辅道与斑马线。
+   - 补齐卫星图实测、但上游与 OSM 均遗漏的 **东南翼楼南侧 2 片青绿/砖红室外篮球场**。
+   - 修正南门东→西围墙分段方向导致的栅栏横穿大门缺陷，还原倾斜顶面主碑+3D 徽标、乳白色垛口门卫室与实墙 **`兴国路 8`** 门牌、半开电动伸缩门、4 颗半球石墩与紧凑型深灰花岗岩孔子像基座（移除虚构闸机与夸张圆台）。
+3. **求索楼（5F）与西/中轴老校区全面重塑**：
+   - 拆除上游 `0.86×` 挤压并脱离主体的假立面、浮空窗与杂乱屋顶方块，按真实 1:1 比例重建为 **5 层空心真开洞外廊式教学楼**（5 跨深邃拱廊、顺滑三角山花、平齐圆角楼梯塔、晴空背景无遮挡 **`厚德博学 / 文化天下`** 立体红字、`求/索/楼` 竖牌、一层门厅与 LED 横幅）。
+   - SW（**`行知`**）与 SE（**`至善`**）两翼恢复**严格对称的 4 层外廊式**结构，将 **`行知 / 至善`** 归位至面向中轴的**内侧圆弧挑廊端头**，校训改为米白混凝土栏板直喷深红书法（移除遮挡窗户的巨幅红广告牌）。
+   - 核对卫星图屋顶色彩：**`110m` 长廊**采用浅米白低坡屋顶；**中东连廊（`CE_Conn`）**还原亮天蓝彩钢金属屋顶；老教学楼均为深灰褐平混凝土屋顶。
+4. **西体育馆（`Way 973975669`）**：拆除原本“穿蓝帽子的 4 层教室盒”，重构为**真实大跨度室内体育馆**（防撞实墙下段 + 高侧采光窗 + 平滑 32 段银白直立锁边拱顶 + 室内木地板篮球场、篮架与裸露钢桁架）。
+5. **东区现代教学群与开敞彩虹玻连廊**：
+   - **东一号楼（北）**：4F 主体 + 退台 5F 玻璃幕墙阁楼、浅米色平屋顶与空调/设备阵列、深炭灰竖向窗间带与绿/黄/红/青彩色立鳍、`厚德教育集团文化核心理念` 文化墙与深色砖砌花池。
+   - **东二号楼（中）**：拆除虚构屋顶玻璃天窗，还原卫星图实测的**浅米黄露天内庭院** + 一层**食堂**室内餐桌/通透落地窗与西侧主门厅。
+   - **东三号楼（南）**：修复上游缺失屋顶与空洞外框，重构为**100% 闭环封顶的 4F+5F 退台回字形院落**（1F 西大厅玻璃幕墙、2F–4F 开敞内廊与竖向细栏杆、5F 不锈钢安全护栏、中央圆弧花坛、羽毛球标线、南立面彩色竖向格栅）。
+   - **东 1↔2 与 2↔3 空中连廊**：紧贴西侧布置，严格对标官网 `official_banner_202504_a.jpg` 还原**4 层通透钢筋混凝土开敞连廊**（1F 敞开式通行门洞、亮黄色底面吊顶、黑色竖杆栏杆、**红→黄→绿→青 4 层嵌入式竖向彩玻柱**，并清理遮挡视线的中央宣传栏至两侧）。
+6. **关于尚德楼（`Way 973975649`）的诚实说明**：ESRI z18 卫星图在该位置显示暗灰硬质场地/低阴影，而仓库上游用户实拍（`real_13`）及 OSM `building=school` 标注为 4 层教学楼；本次保留 4F **`尚德楼`** 并修正其台阶、青蓝雨篷与独立国旗杆（可能系卫星影像拍摄年代差异）。
 
-- `houde_real_1to1/houde_real_1to1.blend`：最新 1:1 写实主模型（Blender 5.2 压缩保存，约 **4.43 MB**，全部 **18 张**新增中文标识、横幅与高层立面贴图已内嵌打包，可直接打开浏览或渲染）。
-- 本次新增模块化升级脚本（支持相对路径、`HOUDE_BLEND_PATH` 环境变量覆盖、严格幂等重置各自集合）：
-  1. `houde_real_1to1/upgrade_stadium_track_rostrum_and_east_courts.py` — 依据抖音 `gzhdwgy` 实景移除虚构大型阶梯看台，改为绕场通高深绿包塑围网 + 西侧 `体育节` 红色横幅 + 轻巧东侧主席台与三旗杆；修复 8 道凸面跑道与分道线、足球场完整 FIFA 标线与立体球门、南 D 区抬高跳远沙坑、东侧双网球场、蓝色钢柱篮球架、`BLENDED` 真透明网片与 6 座高杆灯。
-  2. `houde_real_1to1/upgrade_west_central_academic_wings_and_cloister.py` — 恢复求索楼中央山花下竖排 **`求 / 索 / 楼`** 红底金字铭牌与浅暖米白外墙/炭灰门厅；补全求索楼北/西/东立面、西/中轴端墙与圆角楼梯间窗户、焊接平滑蓝拱顶体育馆弧面；新增 SW/SE 翼楼高清横幅标语（`和风细雨显淑女气质 温良谦让展绅士风度` / `为每个孩子一生的幸福奠定优良基础`）与立体 **`行 / 知 / 至 / 善`** 红字、老庭院蓝橙乒乓球台与红叶石楠；补强东一文化墙/彩玻连廊/`校园之窗` 与东三屋顶封口；自动移除 16 个遗留浮空窗与 28 个穿模树岛。
-  3. `houde_real_1to1/upgrade_perimeter_xingguo_frontage_and_context.py` — 原位贴合既有 `Houde_HP_SouthGate`：右侧主柱 **`赣州厚德外国语学校`**（中右英左）+ 顶部绿金徽标、双侧红底金字对联、门卫室带框窗与 **`兴国路 8`** 门牌、左侧蓝色人行闸机与黄黑条纹护栏、半开不锈钢电动伸缩门、矩形青灰石板广场与鹅卵石镶边、红旗灯杆、前后停车场校车/轿车、13 顶点 OSM 校界围墙、兴国路公交枢纽、周边 OSM 实测高度高层建筑群与**赣州市体育中心 48 段平滑放样波浪形银灰顶棚**。
-- 验证渲染图（`1600×900` EEVEE）：
-  - 原有：`real_01_...png` – `real_14_...png`
-  - 新增：`real_15_full_campus_aerial_drone_match.png`、`real_16_stadium_rostrum_track_sports_meet.png`、`real_17_east_tennis_and_sports_fencing.png`、`real_18_qiusuo_north_courtyard_and_twin_wings.png`、`real_19_west_courtyards_gym_and_sw_se_wings.png`、`real_20_xingguo_road_south_frontage_panorama.png`、`real_21_douyin_angle_match.png`。
+## 二、全校可漫游真实室内（325 间实例化教室 + 食堂 + 体育馆 + 楼梯间）
 
-## 本地复现与运行
+采用**共享网格数据块（Shared Mesh Data-Block）实例化**，在全校各教学楼层部署 **325 间教室**（含西/中轴 **173 间**、东区 **152 间**），结合 `surface_render_method = "BLENDED"` 真透明外窗，压缩后 `.blend` 仅约 **4.5 MB**！
+
+- **标准教室（实拍 `classroom_xx_a.png` 校准）**：前墙浅米白推拉白板 + 铝框、居中 ~86 寸互动触控一体机（含课件显示）、上方 **`博学而不穷 笃行而不倦`** 校训、讲台/讲桌、柜式空调（百叶格栅）、成对天蓝桌面课桌椅与书箱/课本、后墙班级文化黑板报、顶部条形 LED 节能灯管（无吊扇）、两侧浅灰褐竖条窗帘。
+- **走廊与楼梯间**：外廊配备照明 LED 条灯、竖向金属护栏与立柱、带把手教室门与亮窗；求索楼 2F–5F 北廊西端打通直连 **12 级实心混凝土楼梯**（带深灰防滑踏步条、上方真实净空开洞、4 根落地立柱与连续斜向扶手及西侧采光窗）。
+- **如何在 Blender 内漫游**：
+  1. 打开 `houde_real_1to1/houde_real_1to1.blend`；
+  2. 切换至视图菜单 **View → Navigation → Walk Navigation**（快捷键 **`Shift + ~`**），使用 `WASD` + 鼠标自由穿过南门、走进任意教室、外廊、楼梯间、东二一层食堂或西体育馆室内篮球场。
+
+## 三、目录与脚本结构
+
+| 文件 | 作用 |
+| :--- | :--- |
+| `houde_real_1to1/arch_common.py` | 统一 OSM 坐标、GB 50099 楼层标高、双时代 PBR 材质库、真开洞墙体、共享教室/植物工厂 |
+| `houde_real_1to1/rebuild_01_site_gate_plaza_sports.py` | 场地、兴国路南侧高架、周边住宅与赣州市体育中心、南门、孔子像广场、400m 跑道与全部球场 |
+| `houde_real_1to1/rebuild_02_historic_academic_and_gym.py` | 求索楼（5F + 西侧楼梯间）、SW/SE 对称翼楼、双子楼、110m 长廊、蓝顶连廊、尚德楼、西体育馆 |
+| `houde_real_1to1/rebuild_03_east_modern_complex_and_foliage.py` | 东一/东二（含食堂与露天内庭）/东三闭环回字楼、开敞彩虹玻连廊、多枝乔木、乒乓球台与黄校车 |
+| `houde_real_1to1/rebuild_all_campus.py` | 一键全量重建入口（自动按序执行 1→2→3 并压缩保存） |
+| `houde_real_1to1/houde_real_1to1.blend` | 最新主模型（Blender 5.2 压缩保存，约 **4.50 MB**，23 张中文标识/课件/立面贴图全部打包内嵌） |
+
+## 四、一键复现与渲染验证图（`1600×900` EEVEE）
 
 ```powershell
-# 依次运行本次新增的 3 个幂等升级脚本（默认操作脚本同目录下的 houde_real_1to1.blend）
-blender -b --python houde_real_1to1/upgrade_stadium_track_rostrum_and_east_courts.py
-blender -b --python houde_real_1to1/upgrade_west_central_academic_wings_and_cloister.py
-blender -b --python houde_real_1to1/upgrade_perimeter_xingguo_frontage_and_context.py
+# 一键全量重建 houde_real_1to1.blend（支持 HOUDE_BLEND_PATH / HOUDE_TEX_DIR 环境变量）
+blender --background --python houde_real_1to1/rebuild_all_campus.py
 ```
 
-如需指定自定义 `.blend` 路径，可设置环境变量 `HOUDE_BLEND_PATH`。脚本包含材质回退机制；直接打开仓库中的 `houde_real_1to1.blend` 即可获得已打包全部贴图的完整效果。
-
-## 协作建议
-
-1. 后续补充**兴国路校区**实拍/抖音素材时，请核对南门 `兴国路 8` 与西侧赣州市体育中心方位，避免混入香江路校区。
-2. 新建区域请采用独立集合命名与幂等脚本，保存时请启用 `compress=True` 以保持仓库轻量。
-3. 提交 PR 前请附带 `1600×900` EEVEE 验证图与简要改动说明。
+最新 10 张全视角与室内验证图：
+- `real_15_full_campus_aerial_drone_match.png`（全校航拍总览与兴国路南侧高架/东南新补双篮球场）
+- `real_16_stadium_rostrum_track_sports_meet.png`（400m 跑道、足球场、轻巧主席台与三旗杆）
+- `real_17_east_tennis_and_sports_fencing.png`（东侧网球/运动场完整标线球网与远处体育中心）
+- `real_18_qiusuo_north_courtyard_and_twin_wings.png`（求索楼北中庭、乒乓球台、通透外廊与教室内景）
+- `real_19_west_courtyards_gym_and_sw_se_wings.png`（西体育馆大跨度银白拱顶与老校区庭院）
+- `real_20_xingguo_road_south_frontage_panorama.png`（南门全景：门卫室 **`兴国路 8`**、对联主碑、4 石墩与无遮挡 5F 求索楼 **`厚德博学 / 文化天下`**）
+- `real_21_douyin_angle_match.png`（操场围网横幅、`尚德楼` 与平直着色体育中心外立柱）
+- `real_22_classroom_interior_showcase.png`（**教室内景**：推拉白板、86 寸互动一体机、`博学而不穷 笃行而不倦`、天蓝课桌椅与空调/窗帘/LED）
+- `real_23_corridor_and_stairwell_interior.png`（**外廊与楼梯间**：2F 北廊直连 12 级实心混凝土踏步、防滑条、连续斜扶手与采光窗）
+- `real_24_east_complex_skybridge_and_courtyard.png`（**东区开敞彩虹玻连廊**：1F 敞开门洞、黄底吊顶、红黄绿青竖玻柱与圆形树池）
