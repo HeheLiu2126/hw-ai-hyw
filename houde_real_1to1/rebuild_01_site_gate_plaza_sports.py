@@ -213,12 +213,45 @@ def build_site_and_context(bank):
         ac.add_cyl(bm, px, -153.2, -0.14, 6.25, 1.05, 1.05, segs=12, mi=8)
         ac.add_box(bm, px - 1.2, px + 1.2, -167.2, -148.8, 5.6, 6.25, mi=8)
 
-    # Exact 13-vertex OSM perimeter wall & wrought-iron fence (leave South Gate opening X=[-58.2,-31.2]!)
+    # Exact 13-vertex OSM perimeter wall & wrought-iron fence with 6 real gate openings matching user Amap labels!
+    def _lerp_pt(pa, pb, t):
+        return (pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t)
+
+    def _split_edge_by_gaps(p0, p1, gaps_t):
+        segs_out = []
+        gate_pairs = []
+        cur = 0.0
+        for ta, tb in sorted(gaps_t):
+            ta = max(0.0, min(1.0, ta))
+            tb = max(0.0, min(1.0, tb))
+            if ta > cur + 0.002:
+                segs_out.append((_lerp_pt(p0, p1, cur), _lerp_pt(p0, p1, ta)))
+            gate_pairs.append((_lerp_pt(p0, p1, ta), _lerp_pt(p0, p1, tb)))
+            cur = max(cur, tb)
+        if cur < 0.998:
+            segs_out.append((_lerp_pt(p0, p1, cur), p1))
+        return segs_out, gate_pairs
+
     for i in range(len(ac.CAMPUS_BOUNDARY) - 1):
         p0, p1 = ac.CAMPUS_BOUNDARY[i], ac.CAMPUS_BOUNDARY[i + 1]
-        if abs(p0[1] - (-129.8)) < 3.0 and abs(p1[1] - (-132.25)) < 3.0:
-            # East-to-West south edge: p0=(90.62,-129.8) -> (-31.2,-131.2) | GAP | (-58.2,-131.6) -> p1=(-95.59,-132.25)
+        gate_pairs = []
+        if i == 8:
+            # 南门 (East-to-West south edge: p0=(90.62,-129.8) -> (-31.2,-131.2) | GAP | (-58.2,-131.6) -> p1=(-95.59,-132.25))
             segs = [(p0, (-31.2, -131.2)), ((-58.2, -131.6), p1)]
+        elif i == 11:
+            # 西2门 [-28.5, -21.5], 西1门 [21.5, 28.5], 西门 [166.5, 173.5] along S->N west boundary
+            dy_e = p1[1] - p0[1]
+            gaps = [((ya - p0[1]) / dy_e, (yb - p0[1]) / dy_e) for ya, yb in ((-28.5, -21.5), (21.5, 28.5), (166.5, 173.5))]
+            segs, gate_pairs = _split_edge_by_gaps(p0, p1, gaps)
+        elif i == 2:
+            # 东北门: 7.0m gap centered at t=0.42 along NW->SE diagonal
+            ln_d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+            dt = 3.5 / ln_d
+            segs, gate_pairs = _split_edge_by_gaps(p0, p1, [(0.42 - dt, 0.42 + dt)])
+        elif i == 6:
+            # 东门: Y in [-51.5, -44.5] along N->S east boundary (t(-44.5) < t(-51.5))
+            dy_e = p1[1] - p0[1]
+            segs, gate_pairs = _split_edge_by_gaps(p0, p1, [((-44.5 - p0[1]) / dy_e, (-51.5 - p0[1]) / dy_e)])
         else:
             segs = [(p0, p1)]
         for a, b in segs:
@@ -240,6 +273,17 @@ def build_site_and_context(bank):
                 px, py = a[0] + dx * t, a[1] + dy * t
                 ac.add_box(bm, px - 0.30, px + 0.30, py - 0.30, py + 0.30, 0.0, 2.70, mi=6)
                 ac.add_box(bm, px - 0.36, px + 0.36, py - 0.36, py + 0.36, 2.70, 2.86, mi=9)
+        # Secondary campus gate piers + dark wrought-iron double gate leaves spanning ~70% of each opening
+        for ga, gb in gate_pairs:
+            for px, py in (ga, gb):
+                ac.add_box(bm, px - 0.42, px + 0.42, py - 0.42, py + 0.42, 0.0, 3.10, mi=6)
+                ac.add_box(bm, px - 0.48, px + 0.48, py - 0.48, py + 0.48, 3.10, 3.30, mi=9)
+            for leaf_a, leaf_b in ((ga, _lerp_pt(ga, gb, 0.35)), (gb, _lerp_pt(gb, ga, 0.35))):
+                ac.add_strip(bm, leaf_a, leaf_b, 0.09, 0.25, 0.35, mi=7)
+                ac.add_strip(bm, leaf_a, leaf_b, 0.09, 2.28, 2.38, mi=7)
+                for pk in range(6):
+                    lp = _lerp_pt(leaf_a, leaf_b, pk / 5.0)
+                    ac.add_box(bm, lp[0] - 0.025, lp[0] + 0.025, lp[1] - 0.025, lp[1] + 0.025, 0.25, 2.38, mi=7)
 
     ac.make_mesh_obj(bm, "Site_Campus_Ground_Viaduct_Fence", mats, col, cast_shadow=True)
 

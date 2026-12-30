@@ -55,8 +55,15 @@ OSM_SE_WING = (-27.32, 17.53, -80.35, -67.17)       # 44.85m x 13.18m (4F 至善
 OSM_WEST_GYM = (-99.61, -73.07, -54.75, -30.24)     # 26.54m x 24.51m (Clear-span white/silver arched sports hall)
 OSM_TWIN_W = (-85.90, -43.29, -18.35, -3.81)        # 42.61m x 14.54m (4F)
 OSM_TWIN_E = (-36.96, 5.66, -18.20, -3.65)          # 42.62m x 14.55m (4F)
-OSM_CLOISTER = (-101.77, 8.06, 4.33, 18.89)         # 109.83m x 14.56m (3F light cream pitched/flat roof)
-OSM_CE_CONN = (8.17, 24.38, -26.09, 19.08)          # 16.21m x 45.17m (cerulean blue metal roof connector)
+OSM_CLOISTER = (-101.77, 8.06, 4.33, 18.89)         # 109.83m x 14.56m (legacy bounding box)
+# Exact stepped Elementary School (OSM Way 973975672 + user red outline)
+ELEM_WEST = (-101.77, -91.20, 4.33, 18.89)
+ELEM_MID = (-91.20, -19.14, 7.51, 18.89)
+ELEM_EAST = (-19.14, 8.06, 4.33, 18.89)
+OSM_CE_CONN = (8.17, 24.38, -26.09, 19.08)          # 16.21m x 45.17m (legacy bounding box)
+# Exact L-shaped Steel-Sheet Badminton Hall (OSM Way 973975663, 0.24m clear of ELEM_EAST)
+BADM_NORTH = (8.30, 18.83, -0.02, 19.08)
+BADM_SOUTH = (8.30, 24.38, -26.09, -0.02)
 OSM_SHANGDE = (-98.23, -83.70, 151.86, 179.37)      # 14.53m x 27.51m (4F NW hall facing basketball courts)
 
 # East Complex (strictly inside exact NE/E OSM campus boundary Way 973982278!)
@@ -425,6 +432,13 @@ def get_material_bank():
         "bus_yellow": pbr_mat("Arch_Prop_SchoolBusYellow", (0.94, 0.72, 0.10), None, rough=0.30, coat=0.55),
         "tt_blue": pbr_mat("Arch_Prop_PingPongBlue", (0.09, 0.34, 0.66), None, rough=0.36),
         "tt_orange": pbr_mat("Arch_Prop_PingPongOrange", (0.88, 0.44, 0.12), None, rough=0.40),
+        # Factory Steel Badminton Hall & Student Dormitory Materials
+        "steel_sheet_wall": pbr_mat("Arch_Factory_SteelWall", (0.78, 0.81, 0.85), (0.85, 0.87, 0.90), rough=0.40, metallic=0.45, noise_scale=30.0),
+        "badminton_green": pbr_mat("Arch_Sport_BadmintonGreen", (0.09, 0.44, 0.28), (0.12, 0.50, 0.33), rough=0.48, noise_scale=20.0),
+        "badminton_line": pbr_mat("Arch_Sport_BadmintonLine", (0.94, 0.94, 0.92), None, rough=0.45),
+        "badminton_net": glass_mat("Arch_Sport_BadmintonNet", tint=(0.90, 0.92, 0.94), alpha=0.22, rough=0.60, coat=0.0),
+        "dorm_bed_white": pbr_mat("Arch_Dorm_BedWhite", (0.93, 0.92, 0.90), None, rough=0.82),
+        "dorm_bed_blue": pbr_mat("Arch_Dorm_QuiltBlue", (0.26, 0.48, 0.76), None, rough=0.84),
     }
 
 
@@ -656,6 +670,253 @@ def place_classroom_instance(shared_mesh, name, center_xyz, rot_z, col, scale_xy
 
 
 # ---------------------------------------------------------------------------
+# Instanced Shared-Mesh Student Dormitory Room Kit & Wing Builder
+# ---------------------------------------------------------------------------
+def get_or_build_dorm_mesh(bank, width_x=4.35, depth_y=5.2, height_z=3.55):
+    """
+    Create ONE shared reusable student dormitory room mesh with:
+      - 2 steel bunk beds (上下铺) along west & east side walls (white mattress + blue quilt + ladders + safety rails)
+      - Paired study desks & student wardrobes/lockers along inner side
+      - Ceiling linear LED tube
+    """
+    mesh_name = "Arch_Shared_DormRoom_Mesh"
+    if mesh_name in bpy.data.meshes:
+        return bpy.data.meshes[mesh_name]
+
+    mats = [
+        bank["int_tile"],        # 0
+        bank["int_desk_frame"],  # 1 (steel bunk frame)
+        bank["dorm_bed_white"],  # 2 (mattress & pillow)
+        bank["dorm_bed_blue"],   # 3 (folded quilt)
+        bank["int_wood_door"],   # 4 (study desks & lockers)
+        bank["int_led"],         # 5 (ceiling light)
+    ]
+    bm = bmesh.new()
+    hx, hy = width_x * 0.5, depth_y * 0.5
+
+    def add_bunk(bx0, bx1, by0, by1):
+        # 4 steel corner posts
+        for px in (bx0 + 0.03, bx1 - 0.03):
+            for py in (by0 + 0.03, by1 - 0.03):
+                add_box(bm, px - 0.025, px + 0.025, py - 0.025, py + 0.025, 0.0, 2.22, mi=1)
+        # Lower & upper bed frames, mattresses, pillows & folded quilts
+        for zb in (0.45, 1.78):
+            add_box(bm, bx0, bx1, by0, by1, zb - 0.05, zb, mi=1)
+            add_box(bm, bx0 + 0.04, bx1 - 0.04, by0 + 0.04, by1 - 0.04, zb, zb + 0.11, mi=2)
+            # Pillow toward balcony/window side (-Y)
+            add_box(bm, bx0 + 0.14, bx1 - 0.14, by0 + 0.09, by0 + 0.42, zb + 0.11, zb + 0.21, mi=2)
+            # Folded sky-blue quilt toward hallway end (+Y)
+            add_box(bm, bx0 + 0.08, bx1 - 0.08, by1 - 0.85, by1 - 0.12, zb + 0.11, zb + 0.24, mi=3)
+        # Upper bunk safety rail on aisle side
+        ax = bx1 - 0.03 if bx0 < 0.0 else bx0 + 0.03
+        add_box(bm, ax - 0.02, ax + 0.02, by0 + 0.05, by1 - 0.05, 2.18, 2.23, mi=1)
+        add_box(bm, ax - 0.02, ax + 0.02, by0 + 0.05, by1 - 0.05, 2.00, 2.04, mi=1)
+        # Vertical steel ladder rungs at inner end
+        ly0, ly1 = by1 - 0.48, by1 - 0.10
+        for ly in (ly0, ly1):
+            add_box(bm, ax - 0.02, ax + 0.02, ly - 0.015, ly + 0.015, 0.0, 1.85, mi=1)
+        for rz in (0.35, 0.70, 1.05, 1.40, 1.72):
+            add_box(bm, ax - 0.018, ax + 0.018, ly0, ly1, rz, rz + 0.03, mi=1)
+
+    # Two bunk beds along West & East walls (balcony/window side = -Y, corridor = +Y)
+    add_bunk(-hx + 0.12, -hx + 1.06, -hy + 0.55, -hy + 2.50)
+    add_bunk(hx - 1.06, hx - 0.12, -hy + 0.55, -hy + 2.50)
+
+    # Paired wooden study desks + tall student wardrobes along inner (+Y) side of room
+    for sx0, sx1 in ((-hx + 0.14, -hx + 1.08), (hx - 1.08, hx - 0.14)):
+        add_box(bm, sx0, sx1, hy - 1.85, hy - 1.20, 0.0, 0.74, mi=4)   # Study desk
+        add_box(bm, sx0, sx1, hy - 1.15, hy - 0.55, 0.0, 1.92, mi=4)   # Tall locker/wardrobe
+
+    # Ceiling linear LED tube
+    add_box(bm, -0.65, 0.65, -0.07, 0.07, height_z - 0.08, height_z - 0.03, mi=5)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(mesh_name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in mats:
+        mesh.materials.append(m)
+    return mesh
+
+
+def place_dorm_instance(shared_mesh, name, center_xyz, rot_z, col, scale_xyz=(1.0, 1.0, 1.0)):
+    obj = bpy.data.objects.new(name, shared_mesh)
+    obj.location = Vector(center_xyz)
+    obj.rotation_euler = (0.0, 0.0, rot_z)
+    obj.scale = Vector(scale_xyz)
+    obj.visible_shadow = False
+    col.objects.link(obj)
+    return obj
+
+
+def build_dormitory_wing(
+    name, x0, x1, y0, y1, floors, col, bank,
+    wall_mat_key="cream_wall",
+    roof_mat_key="roof_dark",
+    dorm_bay=4.73,
+):
+    """
+    Build a 4F boarding student dormitory with:
+    - Recessed south residential drying balconies (party dividers, lower parapet + steel rail, AC units)
+    - Sliding glazed balcony doors into south dorm rooms
+    - Central 2.0m hallway & north dorm rooms with punched residential windows
+    - Rooftop solar water-heater rack rows + central stairwell penthouse bulkhead
+    - Instanced bunk-bed dorm room interiors on every floor!
+    """
+    mats = [
+        bank[wall_mat_key],     # 0: cream exterior
+        bank["trim_stone"],     # 1: coping/trim/sill
+        bank["alum_bronze"],    # 2: window/door frames
+        bank["glass_clear"],    # 3: transparent glass
+        bank["int_tile"],       # 4: floor tile
+        bank["int_wall"],       # 5: interior partitions
+        bank[roof_mat_key],     # 6: dark weathered flat concrete roof
+        bank["alum_dark"],      # 7: railings / solar frame
+        bank["ac_white"],       # 8: AC condensers
+        bank["int_wood_door"],  # 9: room doors
+        bank["int_curtain"],    # 10: curtains
+        bank["int_ceiling"],    # 11: ceiling soffit
+        bank["plinth_dark"],    # 12: dark plinth
+        bank["glass_dark"],     # 13: solar collector panels
+        bank["steel_silver"],   # 14: solar water tanks
+    ]
+    bm = bmesh.new()
+    dorm_mesh = get_or_build_dorm_mesh(bank)
+    placed_dorms = 0
+
+    span_x = x1 - x0
+    n_bays = max(2, int(round(span_x / dorm_bay)))
+    bw = span_x / n_bays
+    mid_bay = n_bays // 2
+
+    balc_d = 1.35
+    hall_w = 2.00
+    s_room_y0 = y0 + balc_d
+    room_d = ((y1 - y0) - balc_d - hall_w) * 0.5
+    s_room_y1 = s_room_y0 + room_d
+    n_room_y0 = s_room_y1 + hall_w
+    n_room_y1 = y1
+    z_top = FLOOR_Z[floors]
+
+    # Floor & roof slabs + ceiling soffits
+    for fi in range(floors + 1):
+        fz = FLOOR_Z[fi]
+        is_roof = (fi == floors)
+        if fi == 0:
+            add_box(bm, x0, x1, y0, y1, fz - 0.15, fz + 0.10, mi=12)
+            add_box(bm, x0 + 0.1, x1 - 0.1, y0 + 0.1, y1 - 0.1, fz + 0.10, fz + 0.12, mi=4)
+        else:
+            add_box(bm, x0, x1, y0, y1, fz - SLAB_T, fz, mi=6 if is_roof else 4)
+            add_box(bm, x0 + 0.04, x1 - 0.04, y0 + 0.04, y1 - 0.04, fz - SLAB_T - 0.02, fz - SLAB_T, mi=11)
+
+    # Roof parapet + coping
+    ph, t_par = 0.92, 0.24
+    add_box(bm, x0, x1, y0, y0 + t_par, z_top, z_top + ph, mi=0)
+    add_box(bm, x0, x1, y1 - t_par, y1, z_top, z_top + ph, mi=0)
+    add_box(bm, x0, x0 + t_par, y0, y1, z_top, z_top + ph, mi=0)
+    add_box(bm, x1 - t_par, x1, y0, y1, z_top, z_top + ph, mi=0)
+    add_box(bm, x0 - 0.05, x1 + 0.05, y0 - 0.05, y0 + t_par + 0.05, z_top + ph, z_top + ph + 0.10, mi=1)
+    add_box(bm, x0 - 0.05, x1 + 0.05, y1 - t_par - 0.05, y1 + 0.05, z_top + ph, z_top + ph + 0.10, mi=1)
+    add_box(bm, x0 - 0.05, x0 + t_par + 0.05, y0 - 0.05, y1 + 0.05, z_top + ph, z_top + ph + 0.10, mi=1)
+    add_box(bm, x1 - t_par - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, z_top + ph, z_top + ph + 0.10, mi=1)
+
+    # Central stairwell roof penthouse bulkhead
+    pb_x0, pb_x1 = x0 + mid_bay * bw - 0.2, x0 + (mid_bay + 1) * bw + 0.2
+    add_box(bm, pb_x0, pb_x1, s_room_y1 - 0.8, n_room_y0 + 0.8, z_top, z_top + 2.85, mi=0)
+    add_box(bm, pb_x0 - 0.12, pb_x1 + 0.12, s_room_y1 - 0.92, n_room_y0 + 0.92, z_top + 2.85, z_top + 3.05, mi=1)
+
+    # Rooftop solar water-heater rack rows (typical Chinese student dormitory roof!)
+    for ri in range(n_bays):
+        if ri == mid_bay:
+            continue
+        sx = x0 + (ri + 0.5) * bw
+        for ry in (y0 + 3.8, y1 - 3.6):
+            add_box(bm, sx - 1.5, sx + 1.5, ry - 0.75, ry - 0.65, z_top, z_top + 0.45, mi=7)
+            add_box(bm, sx - 1.5, sx + 1.5, ry + 0.55, ry + 0.65, z_top, z_top + 1.10, mi=7)
+            add_box(bm, sx - 1.55, sx + 1.55, ry - 0.78, ry + 0.68, z_top + 0.45, z_top + 1.12, mi=13)
+            add_cyl(bm, sx - 1.35, ry + 0.60, z_top + 1.12, z_top + 1.52, 0.22, 0.22, segs=10, mi=14)
+            add_cyl(bm, sx + 1.35, ry + 0.60, z_top + 1.12, z_top + 1.52, 0.22, 0.22, segs=10, mi=14)
+
+    for fi in range(floors):
+        fz0 = FLOOR_Z[fi] + (0.12 if fi == 0 else 0.0)
+        fz1 = FLOOR_Z[fi + 1] - SLAB_T
+        wz0, wz1 = fz0 + 0.95, fz1 - 0.42
+        dz1 = min(fz1 - 0.25, fz0 + 2.38)
+
+        # South recessed balcony facade: divider fins per bay + parapet + steel rail + AC condensers
+        for ri in range(n_bays + 1):
+            px = x0 + ri * bw
+            add_box(bm, max(x0, px - 0.14), min(x1, px + 0.14), y0, s_room_y0 + 0.02, fz0, fz1, mi=0)
+        for ri in range(n_bays):
+            bx0, bx1 = x0 + ri * bw, x0 + (ri + 1) * bw
+            if fi == 0 and ri == mid_bay:
+                # 1F Central glazed entry portal canopy
+                add_box(bm, bx0 - 0.25, bx1 + 0.25, y0 - 1.45, y0 + 0.08, fz1 - 0.18, fz1 + 0.14, mi=1)
+                add_box(bm, bx0 + 0.1, bx0 + 0.35, y0 - 1.25, y0 - 1.0, fz0, fz1 - 0.18, mi=7)
+                add_box(bm, bx1 - 0.35, bx1 - 0.1, y0 - 1.25, y0 - 1.0, fz0, fz1 - 0.18, mi=7)
+            else:
+                # Residential balcony lower wall (0.72m) + steel top guardrail (1.16m)
+                add_box(bm, bx0 + 0.12, bx1 - 0.12, y0, y0 + 0.18, fz0, fz0 + 0.72, mi=0)
+                add_box(bm, bx0 + 0.10, bx1 - 0.10, y0 - 0.02, y0 + 0.20, fz0 + 0.72, fz0 + 0.78, mi=1)
+                add_vertical_picket_railing(bm, (bx0 + 0.16, y0 + 0.10), (bx1 - 0.16, y0 + 0.10), fz0 + 0.78, height=0.46, step=0.26, mi=7)
+                if fi >= 1:
+                    # Outdoor AC condenser mounted on exterior south balcony bracket w/ dark fan grille
+                    add_box(bm, bx0 + 0.18, bx0 + 0.90, y0 - 0.32, y0 + 0.02, fz0 + 0.28, fz0 + 0.82, mi=8)
+                    add_box(bm, bx0 + 0.28, bx0 + 0.66, y0 - 0.34, y0 - 0.31, fz0 + 0.38, fz0 + 0.72, mi=7)
+
+        # South dorm wall (wide glazed sliding balcony doors!)
+        s_ops = []
+        for ri in range(n_bays):
+            bx0, bx1 = x0 + ri * bw, x0 + (ri + 1) * bw
+            if fi == 0 and ri == mid_bay:
+                s_ops.append((bx0 + 0.65, bx1 - 0.65, fz0, min(fz1 - 0.2, fz0 + 2.65), "door"))
+            else:
+                s_ops.append((bx0 + 0.85, bx1 - 0.85, fz0 + 0.04, dz1, "win"))
+        add_punched_wall_segment(bm, x0, x1, s_room_y0 + WALL_EXT, s_room_y0, fz0, fz1, s_ops, True, 0, 2, 3, mi_sill=1, add_curtain_mi=10)
+
+        # North dorm exterior wall (twin residential punched windows per bay)
+        n_ops = []
+        for ri in range(n_bays):
+            bx0, bx1 = x0 + ri * bw, x0 + (ri + 1) * bw
+            n_ops.append((bx0 + 0.55, bx0 + bw * 0.45, wz0, wz1, "win"))
+            n_ops.append((bx0 + bw * 0.55, bx1 - 0.55, wz0, wz1, "win"))
+            if fi >= 1:
+                add_box(bm, bx0 + bw * 0.5 - 0.36, bx0 + bw * 0.5 + 0.36, y1 + 0.02, y1 + 0.34, fz0 + 0.25, fz0 + 0.78, mi=8)
+        add_punched_wall_segment(bm, x0, x1, n_room_y1 - WALL_EXT, n_room_y1, fz0, fz1, n_ops, True, 0, 2, 3, mi_sill=1, add_curtain_mi=10)
+
+        # Inner hallway walls with wood dorm doors
+        sh_ops = [(x0 + ri * bw + 1.15, x0 + ri * bw + 2.10, fz0, min(fz1 - 0.3, fz0 + 2.25), "door") for ri in range(n_bays)]
+        nh_ops = [(x0 + ri * bw + bw - 2.10, x0 + ri * bw + bw - 1.15, fz0, min(fz1 - 0.3, fz0 + 2.25), "door") for ri in range(n_bays)]
+        add_punched_wall_segment(bm, x0, x1, s_room_y1 - WALL_INT, s_room_y1, fz0, fz1, sh_ops, True, 5, 2, 3, mi_sill=9)
+        add_punched_wall_segment(bm, x0, x1, n_room_y0 + WALL_INT, n_room_y0, fz0, fz1, nh_ops, True, 5, 2, 3, mi_sill=9)
+
+        # End gable walls (W & E) with hallway end window
+        for gx, c_in, c_out in ((x0, x0 + WALL_EXT, x0), (x1, x1 - WALL_EXT, x1)):
+            g_ops = [(s_room_y1 + 0.35, n_room_y0 - 0.35, wz0, wz1, "win")]
+            add_punched_wall_segment(bm, s_room_y0, n_room_y1, c_in, c_out, fz0, fz1, g_ops, False, 0, 2, 3, mi_sill=1)
+
+        # Partition walls between dorm bays + instanced bunk-bed dorm interiors!
+        for ri in range(1, n_bays):
+            px = x0 + ri * bw
+            add_box(bm, px - WALL_INT * 0.5, px + WALL_INT * 0.5, s_room_y0 + WALL_EXT, s_room_y1 - WALL_INT, fz0, fz1, mi=5)
+            add_box(bm, px - WALL_INT * 0.5, px + WALL_INT * 0.5, n_room_y0 + WALL_INT, n_room_y1 - WALL_EXT, fz0, fz1, mi=5)
+
+        sx_d = max(0.70, (bw - 0.34) / 4.35)
+        sy_d = max(0.70, (room_d - 0.38) / 5.20)
+        sz_d = max(0.85, (fz1 - fz0) / 3.55)
+        for ri in range(n_bays):
+            if ri == mid_bay and fi == 0:
+                continue  # Leave 1F entry lobby clear
+            cx = x0 + (ri + 0.5) * bw
+            place_dorm_instance(dorm_mesh, f"{name}_Dorm_F{fi + 1}_S{ri + 1}", (cx, 0.5 * (s_room_y0 + s_room_y1), fz0), 0.0, col, (sx_d, sy_d, sz_d))
+            place_dorm_instance(dorm_mesh, f"{name}_Dorm_F{fi + 1}_N{ri + 1}", (cx, 0.5 * (n_room_y0 + n_room_y1), fz0), math.pi, col, (sx_d, sy_d, sz_d))
+            placed_dorms += 2
+
+    obj = make_mesh_obj(bm, name, mats, col, cast_shadow=True)
+    return obj, placed_dorms
+
+
+# ---------------------------------------------------------------------------
 # Reusable Architectural Academic Wing Builder (True Hollow Shell + Interiors)
 # ---------------------------------------------------------------------------
 def build_academic_wing(
@@ -672,6 +933,7 @@ def build_academic_wing(
     gable_windows=True,
     floor_start=0,
     open_west_corridor_end=False,
+    skip_west_first_door=False,
 ):
     """
     Build a complete, architecturally valid multi-story K-12 teaching wing with:
@@ -805,7 +1067,8 @@ def build_academic_wing(
                     rx0 = x0 + ri * rw
                     rx1 = rx0 + rw
                     if is_cor:
-                        ops.append((rx0 + 0.55, rx0 + 1.55, fz0, dz1, "door"))
+                        if not (skip_west_first_door and ri == 0):
+                            ops.append((rx0 + 0.55, rx0 + 1.55, fz0, dz1, "door"))
                         ops.append((rx1 - 1.55, rx1 - 0.55, fz0, dz1, "door"))
                         ops.append((rx0 + 2.05, rx1 - 2.05, wz0, wz1, "win"))
                     else:

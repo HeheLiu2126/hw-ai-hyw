@@ -42,6 +42,7 @@ def build_qiusuo_hall(bank):
         orientation="EW", corridor_side="N", wall_mat_key="cream_wall", roof_mat_key="roof_dark",
         rail_style="concrete", window_frame_key="alum_bronze", classroom_bay=8.6,
         populate_classrooms=True, add_ac=True, gable_windows=False, open_west_corridor_end=True,
+        skip_west_first_door=True,
     )
 
     # South ceremonial 5-bay deep recessed semicircular-arched open loggia + flush rounded turrets + 1F portico!
@@ -171,10 +172,10 @@ def build_qiusuo_hall(bank):
             [(sw_y0 + 0.38, sw_y1 - 0.38, fz0 + 1.05, fz1 - 0.45, "win")],
             False, 0, 4, 3, mi_sill=1,
         )
-        # 12 solid grounded concrete steps (3.20m run -> realistic ~38° slope) + dark-grey anti-slip nosing strips!
+        # 12 solid grounded concrete steps (3.10m run -> realistic ~39° slope, clear of classroom door!) + dark anti-slip nosing strips!
         if fi < 4:
             n_st = 12
-            xs, xe = x0 + 4.35, x0 + 1.15
+            xs, xe = x0 + 4.05, x0 + 0.95
             dx_st = (xs - xe) / n_st
             dz_st = (fz1 - fz0) / n_st
             for si in range(n_st):
@@ -275,88 +276,282 @@ def build_sw_se_wings(bank):
 
 
 def build_twin_cloister_connector_shangde(bank):
-    col = ac.get_or_reset_collection("04C_TwinWings_Cloister_Connector_Shangde")
+    """Two separated student dormitories + stepped 3F Elementary School + L-shaped blue steel Badminton Hall + Shangde Hall."""
+    col = ac.get_or_reset_collection("04C_Dorms_Elementary_Badminton_Shangde")
     total_cls = 0
+    total_dorms = 0
 
-    # Twin 4F Wings (OSM 973975671 & 973975670 — dark concrete roof, open south corridors)
-    for label, box in (("Twin_Wing_West", ac.OSM_TWIN_W), ("Twin_Wing_East", ac.OSM_TWIN_E)):
-        _, n = ac.build_academic_wing(
+    # 1. Two STRICTLY SEPARATED 4F Student Dormitories (OSM 973975671 & 973975670 — ZERO fake skybridges!)
+    for label, box in (("Dormitory_West_4F", ac.OSM_TWIN_W), ("Dormitory_East_4F", ac.OSM_TWIN_E)):
+        _, nd = ac.build_dormitory_wing(
             label, box[0], box[1], box[2], box[3], floors=4, col=col, bank=bank,
-            orientation="EW", corridor_side="S", wall_mat_key="cream_wall", roof_mat_key="roof_dark",
-            rail_style="concrete", window_frame_key="alum_bronze", classroom_bay=8.6,
-            populate_classrooms=True, add_ac=True,
+            wall_mat_key="cream_wall", roof_mat_key="roof_dark", dorm_bay=4.73,
+        )
+        total_dorms += nd
+
+    # 2. Stepped 3F Elementary School (OSM Way 973975672 + user red outline: west small & east wide south-protruding wings!)
+    for label, box, bay in (
+        ("Elementary_WestWing_3F", ac.ELEM_WEST, 10.5),
+        ("Elementary_MidWing_3F",  ac.ELEM_MID,  9.0),
+        ("Elementary_EastWing_3F", ac.ELEM_EAST, 9.0),
+    ):
+        _, n = ac.build_academic_wing(
+            label, box[0], box[1], box[2], box[3], floors=3, col=col, bank=bank,
+            orientation="EW", corridor_side="S", wall_mat_key="cream_wall", roof_mat_key="roof_cream",
+            rail_style="concrete", window_frame_key="alum_bronze", classroom_bay=bay,
+            populate_classrooms=True, add_ac=True, gable_windows=False,
         )
         total_cls += n
 
-    # 110m Long 3F Cloister (OSM 973975672 — bright cream low-gable roof per satellite!)
-    cx0, cx1, cy0, cy1 = ac.OSM_CLOISTER
-    _, n = ac.build_academic_wing(
-        "Long_Cloister_3F", cx0, cx1, cy0, cy1, floors=3, col=col, bank=bank,
-        orientation="EW", corridor_side="S", wall_mat_key="cream_wall", roof_mat_key="roof_cream",
-        rail_style="concrete", window_frame_key="alum_bronze", classroom_bay=9.1,
-        populate_classrooms=True, add_ac=True,
-    )
-    total_cls += n
-
-    # Subtle low-gable cream metal roof ridge atop 110m Cloister (satellite verified!)
+    # Matching 3-segment stepped bright-cream low-gable roof cleanly capping all Elementary School wings!
     bm_cr = bmesh.new()
-    ym = 0.5 * (cy0 + cy1)
-    zt = ac.FLOOR_Z[3] + 0.2
-    pts = [
-        (cx0 + 0.3, cy0 + 0.3, zt), (cx1 - 0.3, cy0 + 0.3, zt),
-        (cx1 - 0.3, ym, zt + 1.45), (cx0 + 0.3, ym, zt + 1.45),
-        (cx1 - 0.3, cy1 - 0.3, zt), (cx0 + 0.3, cy1 - 0.3, zt),
+    zt = ac.FLOOR_Z[3] + 0.24
+    for box, pk_h in ((ac.ELEM_WEST, 2.05), (ac.ELEM_MID, 1.85), (ac.ELEM_EAST, 2.05)):
+        bx0, bx1, by0, by1 = box
+        ym = 0.5 * (by0 + by1)
+        p0, p1 = bm_cr.verts.new((bx0 - 0.12, by0 - 0.10, zt)), bm_cr.verts.new((bx1 + 0.12, by0 - 0.10, zt))
+        p2, p3 = bm_cr.verts.new((bx1 + 0.12, ym, zt + pk_h)), bm_cr.verts.new((bx0 - 0.12, ym, zt + pk_h))
+        p4, p5 = bm_cr.verts.new((bx1 + 0.12, by1 + 0.10, zt)), bm_cr.verts.new((bx0 - 0.12, by1 + 0.10, zt))
+        bm_cr.faces.new([p0, p1, p2, p3]).material_index = 0
+        bm_cr.faces.new([p3, p2, p4, p5]).material_index = 0
+        bm_cr.faces.new([p0, p3, p5]).material_index = 1
+        bm_cr.faces.new([p1, p4, p2]).material_index = 1
+        ac.add_box(bm_cr, bx0 - 0.12, bx1 + 0.12, ym - 0.16, ym + 0.16, zt + pk_h - 0.04, zt + pk_h + 0.14, mi=1)
+    ac.make_mesh_obj(bm_cr, "Elementary_Stepped_CreamRoof", [bank["roof_cream"], bank["trim_stone"]], col, cast_shadow=True)
+
+    # 3. L-Shaped Corrugated-Steel Factory Badminton Hall (OSM Way 973975663 — replaces CE_Connector_4F, ZERO classrooms!)
+    sx0, sx1, sy0, sy1 = ac.BADM_SOUTH
+    nx0, nx1, ny0, ny1 = ac.BADM_NORTH
+    scx = 0.5 * (sx0 + sx1)
+    ncx = 0.5 * (nx0 + nx1)
+    eave_s, ridge_s = 7.8, 10.1
+    eave_n, ridge_n = 7.2, 8.9
+    wt = 0.26
+    badm_mats = [
+        bank["steel_sheet_wall"], # 0: corrugated cool-grey steel wall
+        bank["roof_blue_metal"],  # 1: bright cerulean blue metal roof & trim
+        bank["trim_stone"],       # 2: concrete dwarf base wall / apron
+        bank["alum_dark"],        # 3: structural steel portal columns & trusses
+        bank["glass_clear"],      # 4: clerestory translucent windows & entry glass
+        bank["badminton_green"],  # 5: indoor green rubberized court
+        bank["badminton_line"],   # 6: crisp white court lines
+        bank["int_led"],          # 7: high-bay LED fixtures
+        bank["concrete_plaza"],   # 8: indoor concrete floor
     ]
-    vs = [bm_cr.verts.new(p) for p in pts]
-    bm_cr.faces.new([vs[0], vs[1], vs[2], vs[3]]).material_index = 0
-    bm_cr.faces.new([vs[2], vs[4], vs[5], vs[3]]).material_index = 0
-    ac.make_mesh_obj(bm_cr, "Long_Cloister_Cream_LowGable", [bank["roof_cream"]], col, cast_shadow=True)
+    bm_b = bmesh.new()
 
-    # Central-East 4F Connector Hall (OSM 973975663 — VIBRANT CERULEAN BLUE corrugated roof per satellite!)
-    bx0, bx1, by0, by1 = ac.OSM_CE_CONN
-    _, n = ac.build_academic_wing(
-        "CE_Connector_4F", bx0, bx1, by0, by1, floors=4, col=col, bank=bank,
-        orientation="NS", corridor_side="W", wall_mat_key="cream_wall", roof_mat_key="roof_blue_metal",
-        rail_style="concrete", window_frame_key="alum_dark", classroom_bay=9.0,
-        populate_classrooms=True, add_ac=True,
-    )
-    total_cls += n
-    # Cerulean blue corrugated standing-seam arched roof over CE Connector
-    bm_ce = bmesh.new()
-    xm = 0.5 * (bx0 + bx1)
-    zc = ac.FLOOR_Z[4] + 0.15
-    segs = 18
-    for i in range(segs):
-        t0, t1 = i / segs, (i + 1) / segs
-        xa = bx0 + 0.2 + t0 * (bx1 - bx0 - 0.4)
-        xb = bx0 + 0.2 + t1 * (bx1 - bx0 - 0.4)
-        za = zc + 1.85 * math.sin(math.pi * t0)
-        zb = zc + 1.85 * math.sin(math.pi * t1)
-        f = bm_ce.faces.new([bm_ce.verts.new((xa, by0 + 0.2, za)), bm_ce.verts.new((xb, by0 + 0.2, zb)), bm_ce.verts.new((xb, by1 - 0.2, zb)), bm_ce.verts.new((xa, by1 - 0.2, za))])
-        f.material_index = 0
-        f.smooth = True
-    ac.make_mesh_obj(bm_ce, "CE_Connector_Cerulean_MetalRoof", [bank["roof_blue_metal"]], col, cast_shadow=True)
+    def _add_badm_arm_walls_and_roof(bx0, bx1, by0, by1, eave_z, ridge_z, skip_n_xrange=None, skip_s_xrange=None, south_entrance=False):
+        cx_a = 0.5 * (bx0 + bx1)
+        # Concrete floor slab & base dwarf wall (0..1.1m)
+        ac.add_box(bm_b, bx0, bx1, by0, by1, -0.10, 0.14, mi=8)
+        # West & East factory walls
+        for wx_out, wx_in in ((bx0, bx0 + wt), (bx1 - wt, bx1)):
+            ac.add_box(bm_b, wx_out, wx_in, by0, by1, 0.14, 1.15, mi=2)
+            ac.add_box(bm_b, wx_out, wx_in, by0, by1, 1.15, eave_z - 1.55, mi=0)
+            # Clerestory translucent daylight strip
+            ac.add_punched_wall_segment(
+                bm_b, by0 + 0.4, by1 - 0.4, wx_in, wx_out, eave_z - 1.55, eave_z - 0.35,
+                [(by0 + 1.2 + k * 5.2, min(by1 - 0.9, by0 + 5.6 + k * 5.2), eave_z - 1.45, eave_z - 0.45, "win")
+                 for k in range(max(1, int((by1 - by0 - 1.0) / 5.2)))],
+                False, 0, 3, 4,
+            )
+            # Exterior-only blue eave fascia trim (flush to exterior so ZERO blue strip peeks inside!)
+            if wx_out == bx0:
+                ac.add_box(bm_b, bx0 - 0.06, bx0 + 0.04, by0, by1, eave_z - 0.35, eave_z + 0.08, mi=1)
+            else:
+                ac.add_box(bm_b, bx1 - 0.04, bx1 + 0.06, by0, by1, eave_z - 0.35, eave_z + 0.08, mi=1)
+            # Clerestory wall backing above interior lintel so roof junction is clean
+            ac.add_box(bm_b, wx_out, wx_in, by0, by1, eave_z - 0.35, eave_z + 0.02, mi=0)
+            # Vertical corrugated ribs + exterior dark steel columns
+            rx = bx0 - 0.04 if wx_out == bx0 else bx1
+            y_cur = by0 + 0.6
+            while y_cur < by1 - 0.3:
+                ac.add_box(bm_b, rx, rx + 0.04, y_cur - 0.04, y_cur + 0.04, 1.15, eave_z - 1.55, mi=0)
+                y_cur += 1.2
+            n_cols = max(2, int(round((by1 - by0) / 5.2)))
+            for ci in range(n_cols + 1):
+                py = by0 + (by1 - by0) * (ci / n_cols)
+                ac.add_box(bm_b, wx_out - 0.12, wx_in + 0.12, py - 0.16, py + 0.16, 0.14, eave_z, mi=3)
+                if 0 < ci < n_cols:
+                    # Interior portal roof truss tie beam & sloped rafters
+                    ac.add_box(bm_b, bx0 + wt, bx1 - wt, py - 0.09, py + 0.09, eave_z - 0.42, eave_z - 0.18, mi=3)
+                    for side in (-1.0, 1.0):
+                        p_e = Vector((bx0 + wt if side < 0 else bx1 - wt, py, eave_z - 0.18))
+                        p_r = Vector((cx_a, py, ridge_z - 0.25))
+                        rv = p_r - p_e
+                        ret = bmesh.ops.create_cube(bm_b, size=1.0)
+                        mat = Matrix.Translation(0.5 * (p_e + p_r)) @ rv.to_track_quat("X", "Z").to_matrix().to_4x4() @ Matrix.Diagonal((rv.length, 0.14, 0.20, 1.0))
+                        bmesh.ops.transform(bm_b, matrix=mat, verts=ret["verts"])
+                        ac._set_faces_mat(bm_b, ret["verts"], 3)
 
-    # Covered pedestrian skybridges uniting Qiusuo <-> Twin Wings <-> Cloister (clean structural alignment!)
-    bm_br = bmesh.new()
-    for x_a, x_b, y_a, y_b in (
-        (-56.0, -51.6, -43.85, -18.35),
-        (-31.5, -27.1, -43.85, -18.20),
-        (-67.0, -62.6, -3.81, 4.33),
-        (-16.0, -11.6, -3.65, 4.33),
-    ):
-        for px in (x_a + 0.25, x_b - 0.25):
-            for py in (y_a + 2.2, 0.5 * (y_a + y_b), y_b - 2.2):
-                ac.add_box(bm_br, px - 0.22, px + 0.22, py - 0.22, py + 0.22, 0.0, ac.FLOOR_Z[3], mi=0)
-        for fi in (1, 2, 3):
-            fz = ac.FLOOR_Z[fi]
-            ac.add_box(bm_br, x_a, x_b, y_a, y_b, fz - 0.20, fz + 0.02, mi=0)
-            if fi < 3:
-                ac.add_vertical_picket_railing(bm_br, (x_a + 0.12, y_a), (x_a + 0.12, y_b), fz + 0.02, height=1.08, step=0.35, mi=1)
-                ac.add_vertical_picket_railing(bm_br, (x_b - 0.12, y_a), (x_b - 0.12, y_b), fz + 0.02, height=1.08, step=0.35, mi=1)
-    ac.make_mesh_obj(bm_br, "Central_Connecting_Walkways", [bank["cream_wall"], bank["alum_dark"]], col, cast_shadow=True)
+        # South gable wall
+        s_ops = [(scx - 2.75, scx + 2.75, 0.14, 3.35, "door")] if south_entrance else []
+        if skip_s_xrange is None:
+            ac.add_punched_wall_segment(bm_b, bx0, bx1, by0 + wt, by0, 0.14, eave_z, s_ops, True, 0, 3, 4, mi_sill=3)
+            ac.add_box(bm_b, bx0, bx1, by0 - 0.04, by0 + wt + 0.04, 0.14, 1.15, mi=2) if not south_entrance else (
+                ac.add_box(bm_b, bx0, scx - 2.75, by0 - 0.04, by0 + wt + 0.04, 0.14, 1.15, mi=2),
+                ac.add_box(bm_b, scx + 2.75, bx1, by0 - 0.04, by0 + wt + 0.04, 0.14, 1.15, mi=2),
+            )
+            # Vertical corrugated ribs on south gable front wall (skipping doorway X range!)
+            rx_cur = bx0 + 0.6
+            while rx_cur < bx1 - 0.3:
+                if south_entrance and (scx - 2.90) < rx_cur < (scx + 2.90):
+                    ac.add_box(bm_b, rx_cur - 0.04, rx_cur + 0.04, by0 - 0.04, by0, 3.45, eave_z, mi=0)
+                else:
+                    ac.add_box(bm_b, rx_cur - 0.04, rx_cur + 0.04, by0 - 0.04, by0, 1.15, eave_z, mi=0)
+                rx_cur += 1.2
+            # Solid triangular south gable infill (interior face uses steel wall, outer sloped caps blue)
+            vf0 = bm_b.verts.new((bx0, by0, eave_z))
+            vf1 = bm_b.verts.new((bx1, by0, eave_z))
+            vf2 = bm_b.verts.new((cx_a, by0, ridge_z))
+            vb0 = bm_b.verts.new((bx0, by0 + wt, eave_z))
+            vb1 = bm_b.verts.new((bx1, by0 + wt, eave_z))
+            vb2 = bm_b.verts.new((cx_a, by0 + wt, ridge_z))
+            bm_b.faces.new([vf0, vf1, vf2]).material_index = 0
+            bm_b.faces.new([vb1, vb0, vb2]).material_index = 0
+            bm_b.faces.new([vf0, vf2, vb2, vb0]).material_index = 1
+            bm_b.faces.new([vf1, vb1, vb2, vf2]).material_index = 1
+        elif skip_s_xrange[0] > bx0 + 0.1:
+            ac.add_box(bm_b, bx0, skip_s_xrange[0], by0, by0 + wt, 0.14, eave_z, mi=0)
 
-    # Shangde Building (尚德楼 — OSM Way 973975649, keeping verified photo real_13 4F hall + flagpole & cyan canopy!)
+        # North gable / shoulder transition wall
+        if skip_n_xrange is None:
+            ac.add_box(bm_b, bx0, bx1, by1 - wt, by1, 0.14, 1.15, mi=2)
+            ac.add_box(bm_b, bx0, bx1, by1 - wt, by1, 1.15, eave_z, mi=0)
+            vf0 = bm_b.verts.new((bx0, by1, eave_z))
+            vf1 = bm_b.verts.new((bx1, by1, eave_z))
+            vf2 = bm_b.verts.new((cx_a, by1, ridge_z))
+            vb0 = bm_b.verts.new((bx0, by1 - wt, eave_z))
+            vb1 = bm_b.verts.new((bx1, by1 - wt, eave_z))
+            vb2 = bm_b.verts.new((cx_a, by1 - wt, ridge_z))
+            bm_b.faces.new([vf1, vf0, vf2]).material_index = 0
+            bm_b.faces.new([vb0, vb1, vb2]).material_index = 0
+            bm_b.faces.new([vf0, vb0, vb2, vf2]).material_index = 1
+            bm_b.faces.new([vf1, vf2, vb2, vb1]).material_index = 1
+        else:
+            # Close east shoulder wall (X=18.83..24.38) + seal upper gable above BADM_NORTH ridge!
+            ac.add_box(bm_b, skip_n_xrange[1], bx1, by1 - wt, by1, 0.14, eave_z, mi=0)
+            ac.add_box(bm_b, skip_n_xrange[1], bx1, by1 - wt - 0.04, by1 + 0.04, 0.14, 1.15, mi=2)
+            # Upper north gable triangle on BADM_SOUTH sealing above BADM_NORTH
+            vf0 = bm_b.verts.new((bx0, by1, eave_z))
+            vf1 = bm_b.verts.new((bx1, by1, eave_z))
+            vf2 = bm_b.verts.new((cx_a, by1, ridge_z))
+            vb0 = bm_b.verts.new((bx0, by1 - wt, eave_z))
+            vb1 = bm_b.verts.new((bx1, by1 - wt, eave_z))
+            vb2 = bm_b.verts.new((cx_a, by1 - wt, ridge_z))
+            bm_b.faces.new([vf1, vf0, vf2]).material_index = 0
+            bm_b.faces.new([vb0, vb1, vb2]).material_index = 0
+            bm_b.faces.new([vf0, vb0, vb2, vf2]).material_index = 1
+            bm_b.faces.new([vf1, vf2, vb2, vb1]).material_index = 1
+
+        # Cerulean-blue corrugated pitched gable roof slabs (0.16m thick, no overhang poking into adjoining hall!)
+        oh_x = 0.35
+        oh_y_s = 0.35 if skip_s_xrange is None else 0.0
+        oh_y_n = 0.35 if skip_n_xrange is None else 0.0
+        for side in (-1.0, 1.0):
+            xe = (bx0 - oh_x) if side < 0 else (bx1 + oh_x)
+            ze = eave_z - 0.12
+            p0 = (xe, by0 - oh_y_s, ze)
+            p1 = (xe, by1 + oh_y_n, ze)
+            p2 = (cx_a, by1 + oh_y_n, ridge_z)
+            p3 = (cx_a, by0 - oh_y_s, ridge_z)
+            vt = [bm_b.verts.new(p) for p in (p0, p1, p2, p3)]
+            vb = [bm_b.verts.new((p[0], p[1], p[2] - 0.16)) for p in (p0, p1, p2, p3)]
+            bm_b.faces.new(vt if side < 0 else vt[::-1]).material_index = 1
+            bm_b.faces.new(vb[::-1] if side < 0 else vb).material_index = 0
+            for k in range(4):
+                kn = (k + 1) % 4
+                bm_b.faces.new([vt[k], vt[kn], vb[kn], vb[k]]).material_index = 1
+            # Standing-seam roof ribs along Y
+            y_rib = by0 - (0.1 if oh_y_s > 0 else -0.15)
+            y_end = by1 + (0.1 if oh_y_n > 0 else -0.15)
+            while y_rib <= y_end:
+                pe = Vector((xe, y_rib, ze + 0.03))
+                pr = Vector((cx_a, y_rib, ridge_z + 0.03))
+                rv = pr - pe
+                ret = bmesh.ops.create_cube(bm_b, size=1.0)
+                mat = Matrix.Translation(0.5 * (pe + pr)) @ rv.to_track_quat("X", "Z").to_matrix().to_4x4() @ Matrix.Diagonal((rv.length, 0.07, 0.07, 1.0))
+                bmesh.ops.transform(bm_b, matrix=mat, verts=ret["verts"])
+                ac._set_faces_mat(bm_b, ret["verts"], 1)
+                y_rib += 1.4
+        ac.add_box(bm_b, cx_a - 0.16, cx_a + 0.16, by0 - oh_y_s, by1 + oh_y_n, ridge_z - 0.06, ridge_z + 0.12, mi=1)
+
+        # High-bay suspended LED lights inside hall
+        for ly in (by0 + (by1 - by0) * 0.25, by0 + (by1 - by0) * 0.50, by0 + (by1 - by0) * 0.75):
+            for ox_l in (-2.6, 2.6):
+                ac.add_box(bm_b, cx_a + ox_l - 0.55, cx_a + ox_l + 0.55, ly - 0.28, ly + 0.28, eave_z - 0.52, eave_z - 0.42, mi=7)
+
+    _add_badm_arm_walls_and_roof(sx0, sx1, sy0, sy1, eave_s, ridge_s, skip_n_xrange=(nx0, nx1), south_entrance=True)
+    _add_badm_arm_walls_and_roof(nx0, nx1, ny0, ny1, eave_n, ridge_n, skip_s_xrange=(nx0, nx1), south_entrance=False)
+
+    # South main entrance rain awning + steel support columns + concrete entry apron ("出入口在照片下方")
+    ac.add_box(bm_b, 12.4, 20.3, -29.2, -26.09, 0.0, 0.16, mi=2)
+    ac.add_box(bm_b, 12.4, 20.3, -28.9, -26.09, 3.65, 3.92, mi=1)
+    ac.add_box(bm_b, 12.35, 20.35, -28.96, -26.09, 3.92, 4.04, mi=3)
+    for col_x in (12.85, 19.85):
+        ac.add_box(bm_b, col_x - 0.10, col_x + 0.10, -28.65, -28.45, 0.16, 3.65, mi=3)
+
+    # 4 Regulation Indoor Green Badminton Courts (6.1m x 13.4m) + Crisp White Lines + Steel Net Posts
+    bm_nets = bmesh.new()
+
+    def _add_badm_court(ccx, ccy, east_west=True):
+        hw, hl = (6.70, 3.05) if east_west else (3.05, 6.70)
+        ac.add_box(bm_b, ccx - hw, ccx + hw, ccy - hl, ccy + hl, 0.14, 0.162, mi=5)
+        lw = 0.055
+        # Perimeter + center net line
+        for p0, p1 in (
+            ((ccx - hw, ccy - hl), (ccx + hw, ccy - hl)),
+            ((ccx - hw, ccy + hl), (ccx + hw, ccy + hl)),
+            ((ccx - hw, ccy - hl), (ccx - hw, ccy + hl)),
+            ((ccx + hw, ccy - hl), (ccx + hw, ccy + hl)),
+        ):
+            ac.add_strip(bm_b, p0, p1, lw, 0.162, 0.175, mi=6)
+        if east_west:
+            # Singles sidelines, short service lines & center lines
+            for dy in (-2.59, 2.59):
+                ac.add_strip(bm_b, (ccx - hw, ccy + dy), (ccx + hw, ccy + dy), lw, 0.162, 0.175, mi=6)
+            for dx in (-1.98, 1.98, -5.94, 5.94):
+                ac.add_strip(bm_b, (ccx + dx, ccy - hl), (ccx + dx, ccy + hl), lw, 0.162, 0.175, mi=6)
+            ac.add_strip(bm_b, (ccx - hw, ccy), (ccx - 1.98, ccy), lw, 0.162, 0.175, mi=6)
+            ac.add_strip(bm_b, (ccx + 1.98, ccy), (ccx + hw, ccy), lw, 0.162, 0.175, mi=6)
+            # Net posts & translucent net
+            for sy in (-3.05, 3.05):
+                ac.add_cyl(bm_b, ccx, ccy + sy, 0.16, 1.56, 0.035, 0.035, segs=8, mi=3)
+            ac.add_box(bm_nets, ccx - 0.015, ccx + 0.015, ccy - 3.05, ccy + 3.05, 0.78, 1.54, mi=0)
+            ac.add_box(bm_b, ccx - 0.02, ccx + 0.02, ccy - 3.05, ccy + 3.05, 1.52, 1.56, mi=6)
+        else:
+            for dx in (-2.59, 2.59):
+                ac.add_strip(bm_b, (ccx + dx, ccy - hl), (ccx + dx, ccy + hl), lw, 0.162, 0.175, mi=6)
+            for dy in (-1.98, 1.98, -5.94, 5.94):
+                ac.add_strip(bm_b, (ccx - hw, ccy + dy), (ccx + hw, ccy + dy), lw, 0.162, 0.175, mi=6)
+            ac.add_strip(bm_b, (ccx, ccy - hl), (ccx, ccy - 1.98), lw, 0.162, 0.175, mi=6)
+            ac.add_strip(bm_b, (ccx, ccy + 1.98), (ccx, ccy + hl), lw, 0.162, 0.175, mi=6)
+            for sx in (-3.05, 3.05):
+                ac.add_cyl(bm_b, ccx + sx, ccy, 0.16, 1.56, 0.035, 0.035, segs=8, mi=3)
+            ac.add_box(bm_nets, ccx - 3.05, ccx + 3.05, ccy - 0.015, ccy + 0.015, 0.78, 1.54, mi=0)
+            ac.add_box(bm_b, ccx - 3.05, ccx + 3.05, ccy - 0.02, ccy + 0.02, 1.52, 1.56, mi=6)
+
+    for ccy in (-21.0, -13.2, -5.4):
+        _add_badm_court(scx, ccy, east_west=True)
+    _add_badm_court(ncx, 9.5, east_west=False)
+
+    ac.make_mesh_obj(bm_b, "Badminton_Hall_SteelFactory", badm_mats, col, cast_shadow=True)
+    ac.make_mesh_obj(bm_nets, "Badminton_Hall_Nets", [bank["badminton_net"]], col, cast_shadow=False)
+    ac.make_text_obj("Badminton_Hall_Sign", "羽毛球馆", (scx, sy0 - 0.16, 4.95), 1.35, 0.08, bank["roof_blue_metal"], col, font=ac.find_cn_font(), space_char=1.32)
+
+    # Interior AREA lights so indoor courts render crisply
+    for lx, ly, lz, en in ((scx, -18.5, 6.8, 140.0), (scx, -7.8, 6.8, 140.0), (ncx, 9.5, 6.3, 120.0)):
+        ld = bpy.data.lights.new("Light_Badminton_Interior", type="AREA")
+        ld.energy = en
+        ld.shape = "RECTANGLE"
+        ld.size = 3.2
+        ld.size_y = 4.6
+        ld.color = (1.0, 0.99, 0.96)
+        lo = bpy.data.objects.new("Light_Badminton_Interior", ld)
+        lo.location = (lx, ly, lz)
+        col.objects.link(lo)
+
+    # 4. Shangde Building (尚德楼 — OSM Way 973975649, keeping verified photo real_13 4F hall + flagpole & cyan canopy!)
     sx0, sx1, sy0, sy1 = ac.OSM_SHANGDE
     _, n = ac.build_academic_wing(
         "Shangde_Hall_4F", sx0, sx1, sy0, sy1, floors=4, col=col, bank=bank,
@@ -366,19 +561,19 @@ def build_twin_cloister_connector_shangde(bank):
     )
     total_cls += n
     bm_sd = bmesh.new()
-    scx = 0.5 * (sx0 + sx1)
+    scx_sd = 0.5 * (sx0 + sx1)
     # Granite entry steps + cyan-teal glass canopy on south facade facing basketball courts
-    ac.add_box(bm_sd, scx - 4.8, scx + 4.8, sy0 - 2.6, sy0, 0.0, 0.24, mi=1)
-    ac.add_box(bm_sd, scx - 4.4, scx + 4.4, sy0 - 1.9, sy0, 0.24, 0.44, mi=1)
-    ac.add_box(bm_sd, scx - 4.6, scx + 4.6, sy0 - 2.4, sy0, 4.15, 4.35, mi=2)
-    ac.add_box(bm_sd, scx - 4.7, scx + 4.7, sy0 - 2.5, sy0, 4.35, 4.48, mi=3)
+    ac.add_box(bm_sd, scx_sd - 4.8, scx_sd + 4.8, sy0 - 2.6, sy0, 0.0, 0.24, mi=1)
+    ac.add_box(bm_sd, scx_sd - 4.4, scx_sd + 4.4, sy0 - 1.9, sy0, 0.24, 0.44, mi=1)
+    ac.add_box(bm_sd, scx_sd - 4.6, scx_sd + 4.6, sy0 - 2.4, sy0, 4.15, 4.35, mi=2)
+    ac.add_box(bm_sd, scx_sd - 4.7, scx_sd + 4.7, sy0 - 2.5, sy0, 4.35, 4.48, mi=3)
     # Freestanding steel flagpole (replaces flat red wall sticker!)
-    ac.add_cyl(bm_sd, scx + 6.2, sy0 - 4.5, 0.0, 12.2, 0.09, 0.05, segs=10, mi=4)
-    ac.add_box(bm_sd, scx + 6.25, scx + 8.4, sy0 - 4.53, sy0 - 4.47, 10.6, 11.95, mi=5)
+    ac.add_cyl(bm_sd, scx_sd + 6.2, sy0 - 4.5, 0.0, 12.2, 0.09, 0.05, segs=10, mi=4)
+    ac.add_box(bm_sd, scx_sd + 6.25, scx_sd + 8.4, sy0 - 4.53, sy0 - 4.47, 10.6, 11.95, mi=5)
     ac.make_mesh_obj(bm_sd, "Shangde_Portico_And_Flagpole", [bank["east_white"], bank["trim_stone"], bank["glass_teal"], bank["alum_dark"], bank["steel_silver"], bank["sign_red"]], col, cast_shadow=True)
-    ac.make_text_obj("Shangde_Roof_Title", "尚德楼", (scx + 3.2, sy0 - 0.12, ac.FLOOR_Z[4] + 1.5), 1.45, 0.08, bank["sign_gold"], col, font=ac.find_cn_font())
+    ac.make_text_obj("Shangde_Roof_Title", "尚德楼", (scx_sd + 3.2, sy0 - 0.12, ac.FLOOR_Z[4] + 1.5), 1.45, 0.08, bank["sign_gold"], col, font=ac.find_cn_font())
 
-    return total_cls
+    return total_cls, total_dorms
 
 
 def build_west_gymnasium(bank):
@@ -438,13 +633,13 @@ def build_west_gymnasium(bank):
     ac.add_box(bm, x1 + 2.5, x1 + 3.0, cy_g - 4.8, cy_g - 4.3, 0.0, 4.15, mi=1)
     ac.add_box(bm, x1 + 2.5, x1 + 3.0, cy_g + 4.3, cy_g + 4.8, 0.0, 4.15, mi=1)
 
-    # Smooth 32-segment white/silver standing-seam arched barrel-vault roof extending cleanly past gables (ZERO dark seam!)
+    # Smooth 32-segment white/silver standing-seam arched barrel-vault roof w/ closed curved fascia rims (ZERO double-line notch!)
     segs = 32
     prev = None
     for i in range(segs + 1):
         t = i / segs
         yy = (y0 - 0.30) + t * ((y1 - y0) + 0.60)
-        zz = z_parapet + arch_h * math.sin(math.pi * t)
+        zz = (z_parapet + 0.16) + arch_h * math.sin(math.pi * t)
         v_w = bm.verts.new((x0 - 0.45, yy, zz))
         v_e = bm.verts.new((x1 + 0.45, yy, zz))
         v_wb = bm.verts.new((x0 - 0.45, yy, zz - 0.32))
@@ -456,16 +651,25 @@ def build_west_gymnasium(bank):
             f_bot = bm.faces.new([v_wb, v_eb, prev[3], prev[2]])
             f_bot.material_index = 7
             f_bot.smooth = True
+            # Solid W & E curved fascia edge caps so roof shell reads watertight from oblique angles!
+            f_fw = bm.faces.new([prev[2], v_wb, v_w, prev[0]])
+            f_fw.material_index = 2
+            f_fe = bm.faces.new([v_eb, prev[3], prev[1], v_e])
+            f_fe.material_index = 2
+        if i == 0:
+            bm.faces.new([v_w, v_wb, v_eb, v_e]).material_index = 2
+        elif i == segs:
+            bm.faces.new([v_e, v_eb, v_wb, v_w]).material_index = 2
         prev = (v_w, v_e, v_wb, v_eb)
-        # Seal W & E lunette ends cleanly with SOLID 0.36m thick gable walls (ZERO Z-fighting stripes!)
+        # Seal W & E lunette ends cleanly with SOLID 0.36m thick gable walls flush up into roof shell!
         if i < segs:
             t_n = (i + 1) / segs
-            yn = (y0 - 0.02) + t_n * ((y1 - y0) + 0.04)
-            zn = z_parapet + arch_h * math.sin(math.pi * t_n)
-            ya_l = (y0 - 0.02) + t * ((y1 - y0) + 0.04)
-            za_l = z_parapet + arch_h * math.sin(math.pi * t)
+            yn = y0 + t_n * (y1 - y0)
+            zn = (z_parapet + 0.16) + arch_h * math.sin(math.pi * t_n)
+            ya_l = y0 + t * (y1 - y0)
+            za_l = (z_parapet + 0.16) + arch_h * math.sin(math.pi * t)
             for gx0, gx1 in ((x0, x0 + 0.36), (x1 - 0.36, x1)):
-                ac.add_box(bm, gx0, gx1, ya_l, yn, z_parapet - 0.05, max(z_parapet + 0.02, 0.5 * (za_l + zn) - 0.08), mi=0)
+                ac.add_box(bm, gx0, gx1, ya_l, yn, z_parapet - 0.08, max(z_parapet + 0.04, 0.5 * (za_l + zn) - 0.18), mi=0)
 
     # Exposed interior arched steel roof trusses (5 bays)
     for ti in range(1, 5):
@@ -487,10 +691,10 @@ def main():
     bank = ac.get_material_bank()
     n_q, showcase_cls = build_qiusuo_hall(bank)
     n_swse = build_sw_se_wings(bank)
-    n_tc = build_twin_cloister_connector_shangde(bank)
+    n_tc, n_dorms = build_twin_cloister_connector_shangde(bank)
     build_west_gymnasium(bank)
     bpy.ops.wm.save_as_mainfile(filepath=ac.BLEND_PATH, compress=True)
-    print(f"REBUILD_02_DONE | classrooms={n_q + n_swse + n_tc} | showcase_cls={showcase_cls}")
+    print(f"REBUILD_02_DONE | classrooms={n_q + n_swse + n_tc} | dorms={n_dorms} | showcase_cls={showcase_cls}")
 
 
 if __name__ == "__main__":
